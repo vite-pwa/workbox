@@ -195,7 +195,6 @@
     "@vite-pwa/workbox-swkit": "workspace:*",
     "@vite-pwa/workbox-window": "workspace:*",
     "magic-string": "catalog:utils",
-    "proper-tags": "catalog:utils",
     "serialize-javascript": "catalog:utils",
     "tinyglobby": "catalog:utils",
     "valibot": "catalog:utils",
