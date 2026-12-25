@@ -4,6 +4,9 @@ import type { LogLevel, RolldownLogLevel, ViteLogLevel } from '../utils/constant
 export interface BundlerLogLevel {
   rolldown?: RolldownLogLevel
   vite?: ViteLogLevel
+  // rsbuild uses the same level as vite, but we can add a separate level if needed in the future:
+  // https://rsbuild.rs/config/log-level#loglevel
+  rsbuild?: ViteLogLevel
 }
 
 /**
@@ -80,7 +83,10 @@ export interface EnvironmentData {
    * The generated files will be emitted to the `.vite-pwa` subfolder within the build output directory,
    * matching Vite's standard manifest structure (containing only `file`, `name`, `src`, `isEntry`, and `imports`).
    *
+   * If using the Rsbuild bundler, the manifest will match its manifest structure.
+   *
    * @see https://vite.dev/guide/backend-integration.html
+   * @see https://rsbuild.rs/config/output/manifest#outputmanifest
    * @default false
    */
   manifest?: boolean
@@ -93,19 +99,27 @@ export interface EnvironmentData {
  *
  * @see https://rolldown.rs/reference/TypeAlias.CodeSplittingNameFunction#type-alias-codesplittingnamefunction
  */
-export type CustomChunkCallback<B extends 'vite' | 'rolldown'>
+export type CustomChunkCallback<B extends 'vite' | 'rolldown' | 'rsbuild'>
   = B extends 'vite'
     ? import('vite').Rolldown.CodeSplittingNameFunction
-    : import('rolldown').CodeSplittingNameFunction
+    : B extends 'rolldown'
+      ? import('rolldown').CodeSplittingNameFunction
+      : B extends 'rsbuild'
+        ? import('@rspack/core').OptimizationSplitChunksNameFunction
+        : never
 
-export type CustomAlias<B extends 'vite' | 'rolldown'>
+export type CustomAlias<B extends 'vite' | 'rolldown' | 'rsbuild'>
   = B extends 'vite'
     ? NonNullable<import('vite').Rolldown.InputOptions['resolve']>['alias']
-    : NonNullable<import('rolldown').InputOptions['resolve']>['alias']
+    : B extends 'rolldown'
+      ? NonNullable<import('rolldown').InputOptions['resolve']>['alias']
+      : B extends 'rsbuild'
+        ? NonNullable<import('@rsbuild/core').EnvironmentConfig['resolve']>['alias']
+        : never
 
 export interface BuildSWOptions<
   T extends SWType,
-  B extends 'vite' | 'rolldown' = 'vite',
+  B extends 'vite' | 'rolldown' | 'rsbuild' = 'vite',
 > extends InjectManifestOptions, EnvironmentData {
   alias?: CustomAlias<B>
   /**

@@ -66,8 +66,8 @@ export async function buildSW<T extends SWType>(
 
   const [
     internalBuildSW,
-    asyncFlatten,
     prepareViteBuild,
+    asyncFlatten,
   ] = await Promise.all([
     import('../builder/internal-build-sw').then(({ internalBuildSW }) => internalBuildSW),
     import('./build-utils').then(({ prepareViteBuild }) => prepareViteBuild),
@@ -82,8 +82,8 @@ export async function buildSW<T extends SWType>(
     context => prepareViteBuilds(
       context,
       options,
-      asyncFlatten,
       prepareViteBuild,
+      asyncFlatten,
     ),
   )
 }

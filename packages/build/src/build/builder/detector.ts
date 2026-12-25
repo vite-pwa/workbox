@@ -9,7 +9,7 @@ const base = import.meta.url
 
 const VITE_PLUS_CORE_PKG_NAME = '@voidzero-dev/vite-plus-core'
 
-type Specifier = 'magicast' | 'vite' | 'rolldown'
+type Specifier = 'magicast' | 'vite' | 'rolldown' | 'rsbuild'
 interface PkgJson {
   name: string
   version: string
@@ -22,7 +22,7 @@ interface PkgJson {
 // Safe wrapper to prevent Node from throwing an exception if the package does not exist
 function findPackageJSONSafe(specifier: string, basePath: string): string | undefined {
   try {
-    return findPackageJSON(specifier, basePath)
+    return findPackageJSON(specifier === 'rsbuild' ? '@rsbuild/core' : specifier, basePath)
   }
   catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'ERR_MODULE_NOT_FOUND') {

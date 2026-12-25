@@ -11,6 +11,18 @@
       "@vite-pwa/workbox-build/build/webpack": [
         "./packages/workbox/build/src/build/webpack/index.ts"
       ],
+      "@vite-pwa/workbox-build/build/rsbuild": [
+        "./packages/workbox/build/src/build/rsbuild/index.ts"
+      ],
+      "@vite-pwa/workbox-build/build/rsbuild/types": [
+        "./packages/workbox/build/src/build/rsbuild/types.ts"
+      ],
+      "@vite-pwa/workbox-build/build/rsbuild/build-sw": [
+        "./packages/workbox/build/src/build/rsbuild/build-sw.ts"
+      ],
+      "@vite-pwa/workbox-build/build/rsbuild/generate-sw": [
+        "./packages/workbox/build/src/build/rsbuild/generate-sw.ts"
+      ],
       "@vite-pwa/workbox-build/build/rspack": [
         "./packages/workbox/build/src/build/rspack/index.ts"
       ],
