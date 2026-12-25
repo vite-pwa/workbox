@@ -112,7 +112,7 @@ function prepareDefine(
 
   const mergedEnv = Object.assign({}, builtInEnv, env.parsed)
 
-  // 7. Prepare the final DEFINE object
+  // Prepare the final DEFINE object
   const define: Record<string, any> = {
     // Process.env.NODE_ENV replacements (matching Vite's definePlugin)
     'process.env.NODE_ENV': JSON.stringify(env.parsed.NODE_ENV),
@@ -120,15 +120,15 @@ function prepareDefine(
     'globalThis.process.env.NODE_ENV': JSON.stringify(env.parsed.NODE_ENV),
   }
 
-  // 8. Static individual replacements for import.meta.env.KEY
+  // Static individual replacements for import.meta.env.KEY
   for (const [key, value] of Object.entries(mergedEnv)) {
     define[`import.meta.env.${key}`] = JSON.stringify(value)
   }
 
-  // 9. Full object replacement for import.meta.env
+  // Full object replacement for import.meta.env
   define['import.meta.env'] = JSON.stringify(mergedEnv)
 
-  // 10. Apply User-Specific Defines (Last word)
+  // Apply User-Specific Defines (Last word)
   // We prioritize: User Define > User Env (.env) > Built-in Env
   if (original.define) {
     for (const [key, value] of Object.entries(original.define)) {
@@ -250,5 +250,21 @@ export async function prepareRsbuildBuild(
 
   const result = await instance.build()
   await result.close()
+
+  const info = result.stats?.toJson({
+    all: false,
+    assets: true,
+  })
+
+  if (info) {
+    const compilations = info.children ?? [info]
+    const emittedFiles = compilations.flatMap(c =>
+      (c.assets ?? []).map(asset => asset.name),
+    )
+    for (const file of emittedFiles) {
+      options.filePaths.push(path.resolve(swDest.dir, file))
+    }
+  }
+
   return result
 }
