@@ -1,7 +1,7 @@
 import type { Bundler } from './bundler-types'
 import type { BuildSWResult, DetectorOptions, DetectorResult, GenerateSWDependenciesResult } from './detector-types'
 import { readFileSync } from 'node:fs'
-import { findPackageJSON } from 'node:module'
+import * as nodeModule from 'node:module'
 import { getMajor, isGreaterThanOrEqual } from 'verkit'
 import { BundlerNames } from './utils'
 
@@ -22,10 +22,15 @@ interface PkgJson {
 // Safe wrapper to prevent Node from throwing an exception if the package does not exist
 function findPackageJSONSafe(specifier: string, basePath: string): string | undefined {
   try {
-    return findPackageJSON(specifier === 'rsbuild' ? '@rsbuild/core' : specifier, basePath)
+    // Bun does not expose findPackageJSON as a named export.
+    if (typeof nodeModule.findPackageJSON === 'function') {
+      return nodeModule.findPackageJSON(specifier === 'rsbuild' ? '@rsbuild/core' : specifier, basePath)
+    }
+    return nodeModule.createRequire(basePath).resolve(`${specifier}/package.json`)
   }
   catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code === 'ERR_MODULE_NOT_FOUND') {
+    const code = (error as NodeJS.ErrnoException)?.code
+    if (code === 'ERR_MODULE_NOT_FOUND' || code === 'MODULE_NOT_FOUND') {
       return undefined
     }
     throw error
