@@ -1,6 +1,7 @@
 import type {
   RsbuildBuildOptions,
 } from './internal-types'
+import path from 'node:path'
 import process from 'node:process'
 import { createRsbuild, loadEnv as loadRsbuildEnv, rspack } from '@rsbuild/core'
 import { errStyle } from '../../utils/colors'
@@ -167,6 +168,18 @@ function prepareManifest(
   return filename ? { filename } : false
 }
 
+const ESBUILD_TARGET_RE = /^(chrome|edge|firefox|ios|opera|safari)(\d+(?:\.\d+)*)$/
+// SWTargets with Vite/Rolldown, Rsbuild requires browser list targets:
+// chrome56 => chrome 56
+// Targets without a browserslist equivalent (`es2015`, `esnext`...) are ignored.
+function toBrowserslist(targets: string[]): string[] | undefined {
+  const queries = targets.flatMap((target) => {
+    const match = ESBUILD_TARGET_RE.exec(target)
+    return match ? [`${match[1]} ${match[2]}`] : []
+  })
+  return queries.length > 0 ? queries : undefined
+}
+
 function prepareOverrideBrowserslist(
   options: RsbuildBuildOptions,
 ): string[] | undefined {
@@ -176,7 +189,7 @@ function prepareOverrideBrowserslist(
   }
 
   const targets = prepareSWTargets(options.target)
-  return Array.isArray(targets.classic) ? targets.classic : [targets.classic]
+  return toBrowserslist([targets.classic].flat() as string[])
 }
 
 function prepareRspackPlugins(
@@ -185,7 +198,7 @@ function prepareRspackPlugins(
   const plugins: import('@rspack/core').Plugins = []
   if (options.generateSW) {
     const modules: Record<string, string> = {}
-    modules[options.swType] = options.generateSWCode
+    modules[path.resolve(options.swSrc)] = options.generateSWCode
     plugins.push(new rspack.experiments.VirtualModulesPlugin(modules))
   }
   else if (options.customChunks) {
@@ -198,9 +211,12 @@ export async function prepareRsbuildBuild(
   options: RsbuildBuildOptions,
 ): Promise<import('@rsbuild/core').BuildResult> {
   const { mode, define } = prepareDefine(options)
+  const swDest = path.parse(path.resolve(options.swDest))
   const instance = await createRsbuild({
     config: {
       mode,
+      // the host build already copies the public folder
+      server: { publicDir: false },
       environments: {
         web: {
           resolve: {
@@ -209,7 +225,8 @@ export async function prepareRsbuildBuild(
           source: {
             define,
             entry: {
-              index: options.swSrc,
+              // absolute: rspack resolves `src/sw.js` as a package
+              [swDest.name]: path.resolve(options.swSrc),
             },
           },
           tools: prepareRspackPlugins(options),
@@ -219,7 +236,10 @@ export async function prepareRsbuildBuild(
             sourceMap: createSourceMap(options),
             target: 'web-worker',
             cleanDistPath: false,
+            minify: options.minify,
             module: options.swType === 'module',
+            distPath: { root: swDest.dir, js: '' },
+            filename: { js: `[name]${swDest.ext}` },
             manifest: prepareManifest(options),
             overrideBrowserslist: prepareOverrideBrowserslist(options),
           },
@@ -228,14 +248,7 @@ export async function prepareRsbuildBuild(
     },
   })
 
-  let result: import('@rsbuild/core').BuildResult | undefined
-
-  try {
-    result = await instance.build()
-  }
-  finally {
-    await result?.close()
-  }
-
+  const result = await instance.build()
+  await result.close()
   return result
 }
