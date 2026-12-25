@@ -23,10 +23,11 @@ interface PkgJson {
 function findPackageJSONSafe(specifier: string, basePath: string): string | undefined {
   try {
     // Bun does not expose findPackageJSON as a named export.
+    const useSpecifier = specifier === 'rsbuild' ? '@rsbuild/core' : specifier
     if (typeof nodeModule.findPackageJSON === 'function') {
-      return nodeModule.findPackageJSON(specifier === 'rsbuild' ? '@rsbuild/core' : specifier, basePath)
+      return nodeModule.findPackageJSON(useSpecifier, basePath)
     }
-    return nodeModule.createRequire(basePath).resolve(`${specifier}/package.json`)
+    return nodeModule.createRequire(basePath).resolve(`${useSpecifier}/package.json`)
   }
   catch (error) {
     const code = (error as NodeJS.ErrnoException)?.code
