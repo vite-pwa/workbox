@@ -4,6 +4,7 @@ import type {
 import path from 'node:path'
 import process from 'node:process'
 import { createRsbuild, loadEnv as loadRsbuildEnv, rspack } from '@rsbuild/core'
+import { normalizePath } from '../../utils/resolve-sw-names'
 import { resolveEnvPrefix } from '../builder/env'
 import { prepareManifestName } from '../builder/prepare-manifest-name'
 import { prepareSWTargets, WORKBOX_SWKIT_RE } from '../builder/utils'
@@ -199,10 +200,48 @@ function prepareOverrideBrowserslist(
   return toBrowserslist([targets.classic].flat() as string[])
 }
 
+function createSwSourcesRspackPlugin(
+  options: RsbuildBuildOptions,
+): import('@rspack/core').RspackPluginInstance {
+  const swSrcAbs = path.resolve(options.swSrc)
+
+  return {
+    name: 'vite-pwa:workbox-build:rsbuild:sw-sources',
+    apply(compiler: import('@rspack/core').Compiler) {
+      compiler.hooks.finishMake.tap('vite-pwa:workbox-build:rsbuild:sw-sources', (compilation) => {
+        if (!compilation) {
+          return
+        }
+
+        const seen = new Set(options.sources)
+
+        for (const mod of compilation.modules) {
+          const rawResource = (mod as { resource?: string }).resource
+          if (!rawResource || rawResource.startsWith('\0')) {
+            continue
+          }
+
+          if (options.generateSW && path.resolve(rawResource) === swSrcAbs) {
+            continue
+          }
+
+          const normalized = normalizePath(rawResource)
+          if (!seen.has(normalized)) {
+            seen.add(normalized)
+            options.sources.push(normalized)
+          }
+        }
+      })
+    },
+  }
+}
+
 function prepareRspack(
   options: RsbuildBuildOptions,
 ): import('@rsbuild/core').ToolsConfig {
-  const plugins: import('@rspack/core').Plugins = []
+  const plugins: import('@rspack/core').Plugins = [
+    createSwSourcesRspackPlugin(options),
+  ]
   if (options.generateSW) {
     const modules: Record<string, string> = {}
     modules[path.resolve(options.swSrc)] = options.generateSWCode
