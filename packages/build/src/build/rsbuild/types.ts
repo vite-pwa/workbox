@@ -2,7 +2,6 @@ import type { SWType } from '../../types'
 import type { BuildSWOptions } from '../types'
 
 export type AllResolveOptions = NonNullable<import('@rsbuild/core').EnvironmentConfig['resolve']>
-export type Arrayable<T> = T | T[]
 
 export interface ServiceWorkerOptions {
   define?: import('@rspack/core').DefinePluginOptions
