@@ -2,6 +2,9 @@
 const config = {
   buildSW: {
     enableSWKitLogs: true,
+    // bundlerLogLevel: {
+    //   rsbuild: 'info',
+    // },
     swSrc: './src/sw.js',
     swDest: 'sw.js',
     swType: 'classic-and-module',

@@ -56,6 +56,7 @@ function createSplitChunks(
   return {
     minSize: 0,
     chunks: 'all',
+    // filename: '[name].js',
     cacheGroups,
   }
 }
@@ -250,12 +251,21 @@ function prepareRspack(
   else if (options.customChunks) {
     // todo: circular deps plugin for rsbuild/respack
   }
+
+  // const sep = options.chunkNames === 'dot' ? '.' : '-'
   return {
     rspack: {
       plugins,
-      ...(options.swType === 'module' && {
-        output: { library: { type: 'modern-module' } },
-      }),
+      // optimization: {
+      //   splitChunks: createSplitChunks(options),
+      // },
+      /* ...(options.swType === 'module' && {
+        output: {
+          library: {
+            type: 'modern-module',
+          },
+        },
+      }), */
     },
   }
 }
