@@ -4,7 +4,6 @@ import type {
 import path from 'node:path'
 import process from 'node:process'
 import { createRsbuild, loadEnv as loadRsbuildEnv, rspack } from '@rsbuild/core'
-import { errStyle } from '../../utils/colors'
 import { resolveEnvPrefix } from '../builder/env'
 import { prepareManifestName } from '../builder/prepare-manifest-name'
 import { prepareSWTargets, WORKBOX_SWKIT_RE } from '../builder/utils'
@@ -41,43 +40,21 @@ function createSplitChunks(
     return false
   }
 
-  const { swChunkName } = options
-  const customChunkName = options.customChunks
+  const cacheGroups: import('@rsbuild/core').SplitChunksConfig['cacheGroups'] = options.customChunks ?? {}
+
+  if (workboxName) {
+    cacheGroups[workboxName] = {
+      test: WORKBOX_SWKIT_RE,
+      name: workboxName,
+      enforce: true,
+      filename: `[name]${options.originalEnvironmentData.chunkNames === 'dot' ? '.' : '-'}[contenthash:10].js`,
+    }
+  }
 
   return {
-    name: (module, chunks, cacheGroupKey) => {
-      const moduleId = module.identifier()
-      if (workboxName) {
-        const chunk = WORKBOX_SWKIT_RE.test(moduleId) ? workboxName : undefined
-        if (chunk) {
-          return chunk
-        }
-      }
-
-      if (!customChunkName) {
-        return undefined
-      }
-
-      const chunk = customChunkName(module, chunks, cacheGroupKey)
-      if (!chunk) {
-        return undefined
-      }
-
-      // Check customChunkName against swChunkName and workboxName to avoid conflicts.
-      // If it matches any of them, we throw an error because the consumer can achieve
-      // the exact same behavior by simply returning undefined or false from this callback,
-      // which safely routes the module into the main Service Worker chunk (if imported there).
-      // Or just lets Rolldown handle it if not being imported by the Service Worker.
-      if (chunk === swChunkName || chunk === workboxName) {
-        throw new Error([
-          `\n${errStyle(['red', 'bold'], '[Vite PWA]')} ${errStyle('red', `Custom chunk name "${errStyle('yellow', chunk)}" conflicts with the Service Worker or Workbox runtime chunk names!`)}\n`,
-          `  - To include "${errStyle('yellow', chunk)}" inside the SW chunk, simply return undefined or false from the customChunks callback.`,
-          `  - If the "${errStyle('yellow', chunk)}" module is not being imported by the SW chunk, let Rolldown handle its optimization.`,
-        ].join('\n'))
-      }
-
-      return undefined
-    },
+    minSize: 0,
+    chunks: 'all',
+    cacheGroups,
   }
 }
 
@@ -207,6 +184,30 @@ function prepareRspackPlugins(
   return { rspack: { plugins } }
 }
 
+function prepareRsbuildPlugins(
+  options: RsbuildBuildOptions,
+): import('@rsbuild/core').RsbuildPlugins {
+  const plugins = options.plugins ?? []
+  /* plugins.push({
+    name: 'vite-pwa:rsbuild:sources',
+    setup(api) {
+      api.onBeforeBuild(() => {
+
+      })
+      api.processAssets(
+        { stage: 'report' },
+        ({ sources }) => {
+          for (const asset of Object.keys(sources)) {
+            options.sources.push(asset)
+          }
+        },
+      )
+    },
+  } as import('@rsbuild/core').RsbuildPlugin) */
+
+  return plugins
+}
+
 export async function prepareRsbuildBuild(
   options: RsbuildBuildOptions,
 ): Promise<import('@rsbuild/core').BuildResult> {
@@ -231,7 +232,7 @@ export async function prepareRsbuildBuild(
           },
           tools: prepareRspackPlugins(options),
           splitChunks: createSplitChunks(options),
-          plugins: options.plugins,
+          plugins: prepareRsbuildPlugins(options),
           output: {
             sourceMap: createSourceMap(options),
             target: 'web-worker',

@@ -105,7 +105,7 @@ export type CustomChunkCallback<B extends 'vite' | 'rolldown' | 'rsbuild'>
     : B extends 'rolldown'
       ? import('rolldown').CodeSplittingNameFunction
       : B extends 'rsbuild'
-        ? import('@rspack/core').OptimizationSplitChunksNameFunction
+        ? import('@rsbuild/core').SplitChunksConfig['cacheGroups']
         : never
 
 export type CustomAlias<B extends 'vite' | 'rolldown' | 'rsbuild'>
