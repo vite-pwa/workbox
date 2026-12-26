@@ -252,20 +252,16 @@ function prepareRspack(
     // todo: circular deps plugin for rsbuild/respack
   }
 
-  // const sep = options.chunkNames === 'dot' ? '.' : '-'
   return {
     rspack: {
       plugins,
-      // optimization: {
-      //   splitChunks: createSplitChunks(options),
-      // },
-      /* ...(options.swType === 'module' && {
+      ...(options.swType === 'module' && {
         output: {
           library: {
             type: 'modern-module',
           },
         },
-      }), */
+      }),
     },
   }
 }
@@ -296,23 +292,6 @@ function prepareRsbuildPlugins(
   if (options.enableSWKitLogs) {
     plugins.push(createEnableSWKitLogsRsbuildPlugin())
   }
-  /* plugins.push({
-    name: 'vite-pwa:rsbuild:sources',
-    setup(api) {
-      api.onBeforeBuild(() => {
-
-      })
-      api.processAssets(
-        { stage: 'report' },
-        ({ sources }) => {
-          for (const asset of Object.keys(sources)) {
-            options.sources.push(asset)
-          }
-        },
-      )
-    },
-  } as import('@rsbuild/core').RsbuildPlugin) */
-
   return plugins
 }
 
@@ -321,6 +300,7 @@ export async function prepareRsbuildBuild(
 ): Promise<import('@rsbuild/core').BuildResult> {
   const { mode, define } = prepareDefine(options)
   const swDest = path.parse(path.resolve(options.swDest))
+  const sep = options.chunkNames === 'dot' ? '.' : '-'
   const instance = await createRsbuild({
     config: {
       mode,
@@ -349,7 +329,12 @@ export async function prepareRsbuildBuild(
             minify: options.minify,
             module: options.swType === 'module',
             distPath: { root: swDest.dir, js: '' },
-            filename: { js: `[name]${swDest.ext}` },
+            // filename: { js: `[name]${swDest.ext}` },
+            filename: {
+              js: pathData => pathData.chunk?.name === swDest.name
+                ? `[name]${swDest.ext}`
+                : `[name]${sep}[contenthash:10].js`,
+            },
             manifest: prepareManifest(options),
             overrideBrowserslist: prepareOverrideBrowserslist(options),
           },
