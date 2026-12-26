@@ -255,6 +255,7 @@ export async function prepareRsbuildBuild(
   const info = result.stats?.toJson({
     all: false,
     assets: true,
+    cachedAssets: true,
   })
 
   if (info) {
