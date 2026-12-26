@@ -1,0 +1,302 @@
+import type {
+  RsbuildBuildOptions,
+} from './internal-types'
+import path from 'node:path'
+import process from 'node:process'
+import { createRsbuild, loadEnv as loadRsbuildEnv, rspack } from '@rsbuild/core'
+import { resolveEnvPrefix } from '../builder/env'
+import { prepareManifestName } from '../builder/prepare-manifest-name'
+import { prepareSWTargets, WORKBOX_SWKIT_RE } from '../builder/utils'
+
+function createSourceMap(
+  options: RsbuildBuildOptions,
+): import('@rsbuild/core').OutputConfig['sourceMap'] {
+  const sourcemap = options.sourcemap
+  if (typeof sourcemap === 'boolean') {
+    return sourcemap
+  }
+  if (sourcemap === 'inline') {
+    return { js: 'inline-source-map' }
+  }
+  if (sourcemap === 'hidden') {
+    return { js: 'hidden-source-map' }
+  }
+
+  return false
+}
+
+function createSplitChunks(
+  options: RsbuildBuildOptions,
+): import('@rsbuild/core').SplitChunksConfig | false {
+  const sep = options.chunkNames === 'dot' ? '.' : '-'
+  const workboxName = options.inlineWorkboxRuntime !== true
+    ? (options.inlineWorkboxRuntime.workboxChunkName || (
+        options.swType === 'classic'
+          ? 'workbox-classic'
+          : 'workbox-module'
+      ))
+    : undefined
+
+  if (!workboxName && !options.customChunks) {
+    return false
+  }
+
+  const cacheGroups: import('@rsbuild/core').SplitChunksConfig['cacheGroups'] = options.customChunks ?? {}
+
+  if (workboxName) {
+    cacheGroups[workboxName] = {
+      test: WORKBOX_SWKIT_RE,
+      name: workboxName,
+      enforce: true,
+      filename: `[name]${sep}[contenthash:10].js`,
+    }
+  }
+
+  return {
+    minSize: 0,
+    chunks: 'all',
+    cacheGroups,
+  }
+}
+
+function loadEnv(
+  options: RsbuildBuildOptions,
+  prefixes: string[],
+  cwd?: string,
+): ReturnType<typeof loadRsbuildEnv> {
+  return loadRsbuildEnv({
+    cwd,
+    mode: options.mode,
+    prefixes,
+    processEnv: Object.assign({}, process.env) as Record<string, string>,
+  })
+}
+
+function collectPrefixedEnv(
+  env: ReturnType<typeof loadRsbuildEnv>,
+  prefixes: string[],
+): Record<string, string> {
+  const result: Record<string, string> = {}
+  const matchesPrefix = (key: string) => prefixes.some(prefix => key.startsWith(prefix))
+
+  const rawPublicVars = (env as { rawPublicVars?: Record<string, string> }).rawPublicVars
+  if (rawPublicVars && typeof rawPublicVars === 'object') {
+    for (const [key, value] of Object.entries(rawPublicVars)) {
+      if (typeof value === 'string' && matchesPrefix(key)) {
+        result[key] = value
+      }
+    }
+  }
+  else if (env.parsed && typeof env.parsed === 'object') {
+    for (const [key, value] of Object.entries(env.parsed)) {
+      if (typeof value === 'string' && matchesPrefix(key)) {
+        result[key] = value
+      }
+    }
+  }
+
+  for (const [key, value] of Object.entries(process.env)) {
+    if (typeof value === 'string' && matchesPrefix(key)) {
+      result[key] = value
+    }
+  }
+
+  return result
+}
+
+function prepareDefine(
+  options: RsbuildBuildOptions,
+) {
+  const original = options.originalEnvironmentData
+  const mode = (options.mode || original.mode || 'production') as 'development' | 'production'
+  const prefixes = resolveEnvPrefix(original.envPrefix ?? 'PUBLIC_')
+  const env = loadEnv(options, prefixes)
+
+  const resolvedNodeEnv = process.env.NODE_ENV || mode
+  const isProduction = resolvedNodeEnv === 'production'
+  const enableSWKitLogs = options.enableSWKitLogs === true
+
+  const publicEnv = collectPrefixedEnv(env, prefixes)
+
+  const builtInEnv = {
+    MODE: mode,
+    DEV: !isProduction,
+    PROD: isProduction,
+    SSR: false,
+    BASE_URL: original.baseUrl || '/',
+    ENABLE_SWKIT_LOGS: enableSWKitLogs,
+  }
+
+  const mergedEnv = Object.assign({}, builtInEnv, publicEnv)
+
+  const define: Record<string, string> = {
+    'process.env.NODE_ENV': JSON.stringify(resolvedNodeEnv),
+    'global.process.env.NODE_ENV': JSON.stringify(resolvedNodeEnv),
+    'globalThis.process.env.NODE_ENV': JSON.stringify(resolvedNodeEnv),
+  }
+
+  for (const [key, value] of Object.entries(mergedEnv)) {
+    define[`import.meta.env.${key}`] = JSON.stringify(value)
+  }
+  define['import.meta.env'] = JSON.stringify(mergedEnv)
+
+  if (original.define) {
+    for (const [key, value] of Object.entries(original.define)) {
+      define[key] = typeof value === 'string' ? value : JSON.stringify(value)
+    }
+  }
+
+  if (!options.generateSW) {
+    if ('injectionPoint' in original) {
+      const userInjectionPoint = original.injectionPoint
+
+      if (typeof userInjectionPoint === 'string' && userInjectionPoint) {
+        define[userInjectionPoint] = JSON.stringify(options.manifestEntries)
+      }
+      else {
+        define['self.__WB_MANIFEST'] = 'undefined'
+      }
+    }
+    else {
+      define['self.__WB_MANIFEST'] = JSON.stringify(options.manifestEntries)
+    }
+  }
+  else {
+    define['self.__WB_MANIFEST'] = 'undefined'
+  }
+
+  return { mode, define }
+}
+
+function prepareManifest(
+  options: RsbuildBuildOptions,
+): import('@rsbuild/core').ManifestObjectConfig | false {
+  const filename = prepareManifestName(options)
+  return filename ? { filename } : false
+}
+
+const ESBUILD_TARGET_RE = /^(chrome|edge|firefox|ios|opera|safari)(\d+(?:\.\d+)*)$/
+// SWTargets with Vite/Rolldown, Rsbuild requires browser list targets:
+// chrome56 => chrome 56
+// Targets without a browserslist equivalent (`es2015`, `esnext`...) are ignored.
+function toBrowserslist(targets: string[]): string[] | undefined {
+  const queries = targets.flatMap((target) => {
+    const match = ESBUILD_TARGET_RE.exec(target)
+    return match ? [`${match[1]} ${match[2]}`] : []
+  })
+  return queries.length > 0 ? queries : undefined
+}
+
+function prepareOverrideBrowserslist(
+  options: RsbuildBuildOptions,
+): string[] | undefined {
+  // use web-worker default targets
+  if (options.swType === 'module') {
+    return undefined
+  }
+
+  const targets = prepareSWTargets(options.target)
+  return toBrowserslist([targets.classic].flat() as string[])
+}
+
+function prepareRspackPlugins(
+  options: RsbuildBuildOptions,
+): import('@rsbuild/core').ToolsConfig {
+  const plugins: import('@rspack/core').Plugins = []
+  if (options.generateSW) {
+    const modules: Record<string, string> = {}
+    modules[path.resolve(options.swSrc)] = options.generateSWCode
+    plugins.push(new rspack.experiments.VirtualModulesPlugin(modules))
+  }
+  else if (options.customChunks) {
+    // todo: circular deps plugin for rsbuild/respack
+  }
+  return { rspack: { plugins } }
+}
+
+function prepareRsbuildPlugins(
+  options: RsbuildBuildOptions,
+): import('@rsbuild/core').RsbuildPlugins {
+  const plugins = options.plugins ?? []
+  /* plugins.push({
+    name: 'vite-pwa:rsbuild:sources',
+    setup(api) {
+      api.onBeforeBuild(() => {
+
+      })
+      api.processAssets(
+        { stage: 'report' },
+        ({ sources }) => {
+          for (const asset of Object.keys(sources)) {
+            options.sources.push(asset)
+          }
+        },
+      )
+    },
+  } as import('@rsbuild/core').RsbuildPlugin) */
+
+  return plugins
+}
+
+export async function prepareRsbuildBuild(
+  options: RsbuildBuildOptions,
+): Promise<import('@rsbuild/core').BuildResult> {
+  const { mode, define } = prepareDefine(options)
+  const swDest = path.parse(path.resolve(options.swDest))
+  const instance = await createRsbuild({
+    config: {
+      mode,
+      // the host build already copies the public folder
+      server: { publicDir: false },
+      environments: {
+        web: {
+          resolve: {
+            alias: options.alias,
+          },
+          source: {
+            define,
+            entry: {
+              // absolute: rspack resolves `src/sw.js` as a package
+              [swDest.name]: path.resolve(options.swSrc),
+            },
+          },
+          tools: prepareRspackPlugins(options),
+          splitChunks: createSplitChunks(options),
+          plugins: prepareRsbuildPlugins(options),
+          output: {
+            sourceMap: createSourceMap(options),
+            target: 'web-worker',
+            cleanDistPath: false,
+            minify: options.minify,
+            module: options.swType === 'module',
+            distPath: { root: swDest.dir, js: '' },
+            filename: { js: `[name]${swDest.ext}` },
+            manifest: prepareManifest(options),
+            overrideBrowserslist: prepareOverrideBrowserslist(options),
+          },
+        },
+      },
+    },
+  })
+
+  const result = await instance.build()
+  await result.close()
+
+  const info = result.stats?.toJson({
+    all: false,
+    assets: true,
+    cachedAssets: true,
+  })
+
+  if (info) {
+    const compilations = info.children ?? [info]
+    const emittedFiles = compilations.flatMap(c =>
+      (c.assets ?? []).map(asset => asset.name),
+    )
+    for (const file of emittedFiles) {
+      options.filePaths.push(path.resolve(swDest.dir, file))
+    }
+  }
+
+  return result
+}

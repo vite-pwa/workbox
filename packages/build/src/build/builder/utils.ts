@@ -28,6 +28,7 @@ const camelizeRegexp = /-([a-z0-9])/g
 export const BundlerNames: Record<Bundler, string> = {
   vite: 'Vite',
   rolldown: 'Rolldown',
+  rsbuild: 'Rsbuild',
 }
 
 export function extractOriginalEnvironmentData<

@@ -1,6 +1,6 @@
 import process from 'node:process'
 import { defineConfig } from '@rsbuild/core'
-import { RspackWorkboxPWAPlugin } from '@vite-pwa/workbox-build/build/rspack'
+import { RsbuildWorkboxPWAPlugin } from '@vite-pwa/workbox-build/build/rsbuild'
 import PWAConfig from './external-pwa.config.mjs'
 
 /** @type {'inline' | 'external' | 'override'} */
@@ -49,7 +49,7 @@ export default defineConfig({
   tools: {
     rspack: {
       plugins: [
-        new RspackWorkboxPWAPlugin(
+        new RsbuildWorkboxPWAPlugin(
           'build-sw',
           config,
         ),

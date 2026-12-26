@@ -25,7 +25,10 @@
     "offline",
     "file manifest",
     "vite",
-    "rolldown"
+    "rolldown",
+    "rsbuild",
+    "rspack",
+    "webpack"
   ],
   "sideEffects": false,
   "exports": {
@@ -35,6 +38,12 @@
     "./build/rolldown/generate-sw": "./dist/build/rolldown/generate-sw.mjs",
     "./build/rolldown/types": {
       "types": "./dist/build/rolldown/types.d.mts"
+    },
+    "./build/rsbuild": "./dist/build/rsbuild/index.mjs",
+    "./build/rsbuild/build-sw": "./dist/build/rsbuild/build-sw.mjs",
+    "./build/rsbuild/generate-sw": "./dist/build/rsbuild/generate-sw.mjs",
+    "./build/rsbuild/types": {
+      "types": "./dist/build/rsbuild/types.d.mts"
     },
     "./build/rspack": "./dist/build/rspack/index.mjs",
     "./build/types": {
@@ -84,6 +93,18 @@
       ],
       "build/rolldown/types": [
         "./dist/build/rolldown/types.d.mts"
+      ],
+      "build/rsbuild": [
+        "./dist/build/rsbuild/index.d.mts"
+      ],
+      "build/rsbuild/build-sw": [
+        "./dist/build/rsbuild/build-sw.d.mts"
+      ],
+      "build/rsbuild/generate-sw": [
+        "./dist/build/rsbuild/generate-sw.d.mts"
+      ],
+      "build/rsbuild/types": [
+        "./dist/build/rsbuild/types.d.mts"
       ],
       "build/rspack": [
         "./dist/build/rspack/index.d.mts"
@@ -167,6 +188,7 @@
     "test": "vitest"
   },
   "peerDependencies": {
+    "@rsbuild/core": "^2.0.0",
     "@rspack/core": "^1.0.0 || ^2.0.0",
     "magicast": "^0.5.0",
     "rolldown": "^1.0.0-0",
@@ -174,6 +196,9 @@
     "webpack": "^5.91.0"
   },
   "peerDependenciesMeta": {
+    "@rsbuild/core": {
+      "optional": true
+    },
     "@rspack/core": {
       "optional": true
     },
@@ -201,6 +226,7 @@
     "verkit": "catalog:utils"
   },
   "devDependencies": {
+    "@rsbuild/core": "catalog:rsbuild",
     "@rspack/core": "catalog:rspack",
     "@types/serialize-javascript": "catalog:types",
     "@types/webpack": "catalog:types",
