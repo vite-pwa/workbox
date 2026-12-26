@@ -45,14 +45,19 @@ export interface EnvironmentData {
   baseUrl?: string
   define?: Record<string, any>
   /**
+   * This option with Rsbuild bundler will be ignored.
    * @see https://vite.dev/config/shared-options#envdir
    * @see https://vite.dev/guide/env-and-mode#env-files
    */
   envDir?: string | false
   /**
-   * @default VITE_
+   * Defines the prefix for environment variables that will be exposed to your client code via `import.meta.env.`:
+   * - Vite and Rolldown use `VITE_` by default.
+   * - Rsbuild uses `PUBLIC_` by default.
+   * @default VITE_ or PUBLIC_ depending on the bundler
    * @see https://vite.dev/config/shared-options#envdir
    * @see https://vite.dev/guide/env-and-mode#env-files
+   * @see https://rsbuild.rs/guide/advanced/env-vars#public-variables
    */
   envPrefix?: string | string[]
 
