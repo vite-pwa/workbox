@@ -18,6 +18,7 @@ export async function internalBuildSW<T extends SWType>(
 ) {
   const optionsWithDefaults = await validateBuildSW(
     context.options,
+    'rsbuild',
   )
 
   // clone mode, baseUrl, envDir, envPrefix, define and injectionPoint

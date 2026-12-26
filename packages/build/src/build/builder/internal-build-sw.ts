@@ -24,6 +24,7 @@ export async function internalBuildSW<
 ): Promise<BuildWithSourcesResult> {
   const optionsWithDefaults = await validateBuildSW(
     context.options,
+    context.bundler,
   )
 
   // clone mode, baseUrl, envDir, envPrefix, define and injectionPoint
