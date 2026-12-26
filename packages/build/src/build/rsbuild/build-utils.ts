@@ -199,7 +199,7 @@ function prepareOverrideBrowserslist(
   return toBrowserslist([targets.classic].flat() as string[])
 }
 
-function prepareRspackPlugins(
+function prepareRspack(
   options: RsbuildBuildOptions,
 ): import('@rsbuild/core').ToolsConfig {
   const plugins: import('@rspack/core').Plugins = []
@@ -211,7 +211,14 @@ function prepareRspackPlugins(
   else if (options.customChunks) {
     // todo: circular deps plugin for rsbuild/respack
   }
-  return { rspack: { plugins } }
+  return {
+    rspack: {
+      plugins,
+      ...(options.swType === 'module' && {
+        output: { library: { type: 'modern-module' } },
+      }),
+    },
+  }
 }
 
 function prepareRsbuildPlugins(
@@ -260,7 +267,7 @@ export async function prepareRsbuildBuild(
               [swDest.name]: path.resolve(options.swSrc),
             },
           },
-          tools: prepareRspackPlugins(options),
+          tools: prepareRspack(options),
           splitChunks: createSplitChunks(options),
           plugins: prepareRsbuildPlugins(options),
           output: {
