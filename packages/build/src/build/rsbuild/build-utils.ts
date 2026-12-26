@@ -197,13 +197,8 @@ function toBrowserslist(targets: string[]): string[] | undefined {
 function prepareOverrideBrowserslist(
   options: RsbuildBuildOptions,
 ): string[] | undefined {
-  // use web-worker default targets
-  if (options.swType === 'module') {
-    return undefined
-  }
-
   const targets = prepareSWTargets(options.target)
-  return toBrowserslist([targets.classic].flat() as string[])
+  return toBrowserslist([options.swType === 'classic' ? targets.classic : targets.module].flat() as string[])
 }
 
 function createSwSourcesRspackPlugin(
