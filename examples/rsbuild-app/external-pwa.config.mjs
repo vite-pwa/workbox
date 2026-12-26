@@ -15,6 +15,28 @@ const config = {
     minify: false,
     mode: 'production',
     manifest: true,
+    /** @type {import('@vite-pwa/workbox-build/build/types').CustomChunkCallback<'rsbuild'>} */
+    customChunks: {
+      'circular-dep-1': {
+        test: /circular-dep-1\.js/,
+        name: 'circular-dep-1',
+        enforce: true,
+        filename: `[name]-[contenthash:10].js`,
+      },
+      'circular-dep-2': {
+        test: /circular-dep-2\.js/,
+        name: 'circular-dep-2',
+        enforce: true,
+        filename: `[name]-[contenthash:10].js`,
+      },
+      'sw-helper': {
+        test: /sw-helper\.js/,
+        name: 'sw-helper',
+        enforce: true,
+        filename: `[name]-[contenthash:10].js`,
+      },
+    },
+
   },
 }
 
