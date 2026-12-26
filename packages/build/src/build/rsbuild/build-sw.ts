@@ -38,6 +38,7 @@ function prepareRsbuildBuilds<T extends SWType>(
       return prepareRsbuildBuild(Object.assign(b, {
         customChunks: options.customChunks,
         logLevel,
+        alias: options.alias,
         plugins,
         envPrefix: options.envPrefix,
         sourcemap: options.sourcemap,

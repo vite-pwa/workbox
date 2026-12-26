@@ -16,6 +16,7 @@ import type {
 } from './bundler-types'
 import path from 'node:path'
 import {
+  normalizePath,
   resolveSWNames,
 } from '../../utils/resolve-sw-names'
 
@@ -105,8 +106,10 @@ export function resolveSWNamesAndGlobIgnores(
     options.globIgnores.push(classicSWSrc)
     options.globIgnores.push(moduleSWSrc)
   }
-  options.globIgnores.push(stripPrefix(options.swDest))
-  options.globIgnores.push(`${stripPrefix(options.swDest)}.map`)
+  // an absolute Windows path won't match: backslashes are escapes in glob patterns
+  const swDestIgnore = stripPrefix(normalizePath(options.swDest))
+  options.globIgnores.push(swDestIgnore)
+  options.globIgnores.push(`${swDestIgnore}.map`)
   options.globIgnores.push(stripPrefix(classicSWDest))
   options.globIgnores.push(`${stripPrefix(classicSWDest)}.map`)
   options.globIgnores.push(stripPrefix(moduleSWDest))

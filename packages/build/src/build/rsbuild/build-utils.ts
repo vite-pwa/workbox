@@ -43,8 +43,10 @@ function createSplitChunks(
   }
 
   const cacheGroups: import('@rsbuild/core').SplitChunksConfig['cacheGroups'] = Object.assign(
-    {},
-    options.customChunks ?? {},
+    // Only split what has been requested: Rspack's default groups would emit extra chunks
+    // (e.g. SWC helpers) that end up in the precache manifest on the next build.
+    { default: false as const, defaultVendors: false as const },
+    options.customChunks,
   )
 
   if (workboxName) {
@@ -272,6 +274,8 @@ function prepareRspack(
   return {
     rspack: {
       plugins,
+      // `prepareDefine` already defines NODE_ENV, which can be different from `mode`
+      optimization: { nodeEnv: false },
       ...(options.swType === 'module' && {
         output: {
           library: {
@@ -318,12 +322,18 @@ export async function prepareRsbuildBuild(
   const { mode, define } = prepareDefine(options)
   const swDest = path.parse(path.resolve(options.swDest))
   const sep = options.chunkNames === 'dot' ? '.' : '-'
+  const workboxName = options.inlineWorkboxRuntime !== true
+    ? options.inlineWorkboxRuntime.workboxChunkName
+    : undefined
   const instance = await createRsbuild({
     config: {
       mode,
       logLevel: options.logLevel,
       // the host build already copies the public folder
       server: { publicDir: false },
+      // also required here: Rsbuild uses the root option to clean `.rsbuild` (DEBUG=rsbuild),
+      // and dual builds run in parallel using the same folder
+      output: { cleanDistPath: false },
       environments: {
         web: {
           resolve: {
@@ -346,11 +356,23 @@ export async function prepareRsbuildBuild(
             minify: options.minify,
             module: options.swType === 'module',
             distPath: { root: swDest.dir, js: '' },
+            // chunks are siblings of the SW: importScripts must resolve them relative to it,
+            // otherwise the SW can't be deployed under a base path
+            assetPrefix: './',
             // filename: { js: `[name]${swDest.ext}` },
             filename: {
-              js: pathData => pathData.chunk?.name === swDest.name
-                ? `[name]${swDest.ext}`
-                : `[name]${sep}[contenthash:10].js`,
+              js: ({ chunk }) => {
+                if (chunk?.name === swDest.name) {
+                  return `[name]${swDest.ext}`
+                }
+                // Rspack bug: with `modern-module`, `contenthash` ignores the names of the imported
+                // chunks, so a chunk can change while keeping its name. The workbox chunk is safe,
+                // it doesn't import other chunks.
+                const hash = options.swType === 'module' && chunk?.name !== workboxName
+                  ? 'fullhash'
+                  : 'contenthash'
+                return `[name]${sep}[${hash}:10].js`
+              },
             },
             manifest: prepareManifest(options),
             overrideBrowserslist: prepareOverrideBrowserslist(options),

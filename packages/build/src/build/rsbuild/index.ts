@@ -5,7 +5,7 @@ import type {
 } from '../../config/types'
 import type { InjectManifestOptions, SWType } from '../../types'
 import type { BuildGenerateSWOptions } from '../types'
-import type { BuildServiceWorkerOptions } from './types'
+import type { BuildServiceWorkerOptions, RsbuildWorkboxBuildConfiguration } from './types'
 import path from 'node:path'
 import process from 'node:process'
 import { loadConfiguration } from '../../config'
@@ -38,14 +38,14 @@ export class RsbuildWorkboxPWAPlugin<
   static pluginName = 'RsbuildWorkboxPWAPlugin'
 
   #strategy: S
-  #options: WorkboxBuildConfiguration<S, T>
+  #options: Partial<RsbuildWorkboxBuildConfiguration<S, T>>
 
   constructor(
     strategy: S,
-    options: Partial<WorkboxBuildConfiguration<S, T>> = {},
+    options: Partial<RsbuildWorkboxBuildConfiguration<S, T>> = {},
   ) {
     this.#strategy = strategy
-    this.#options = options as WorkboxBuildConfiguration<S, T>
+    this.#options = options
   }
 
   /**

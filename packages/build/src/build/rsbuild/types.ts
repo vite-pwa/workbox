@@ -1,3 +1,4 @@
+import type { Strategy, WorkboxBuildConfiguration } from '../../config/types'
 import type { SWType } from '../../types'
 import type { BuildSWOptions } from '../types'
 
@@ -22,3 +23,13 @@ export interface ServiceWorkerOptions {
 }
 
 export type BuildServiceWorkerOptions<T extends SWType> = Omit<BuildSWOptions<T, 'rsbuild'>, 'define' | 'envDir' | 'envPrefix'> & ServiceWorkerOptions
+
+/**
+ * Workbox configuration using the Rsbuild options for the `build-sw` strategy.
+ */
+export type RsbuildWorkboxBuildConfiguration<
+  S extends Strategy,
+  T extends SWType = 'classic',
+> = Omit<WorkboxBuildConfiguration<S, T>, 'buildSW'> & {
+  buildSW: Partial<BuildServiceWorkerOptions<T>>
+}
