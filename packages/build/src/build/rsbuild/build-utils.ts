@@ -314,6 +314,7 @@ export async function prepareRsbuildBuild(
   const instance = await createRsbuild({
     config: {
       mode,
+      logLevel: options.logLevel,
       // the host build already copies the public folder
       server: { publicDir: false },
       environments: {
