@@ -61,14 +61,47 @@ function createSplitChunks(
 
 function loadEnv(
   options: RsbuildBuildOptions,
+  prefixes: string[],
   cwd?: string,
 ): ReturnType<typeof loadRsbuildEnv> {
   return loadRsbuildEnv({
     cwd,
     mode: options.mode,
-    prefixes: resolveEnvPrefix(options.originalEnvironmentData.envPrefix ?? 'PUBLIC_'),
+    prefixes,
     processEnv: Object.assign({}, process.env) as Record<string, string>,
   })
+}
+
+function collectPrefixedEnv(
+  env: ReturnType<typeof loadRsbuildEnv>,
+  prefixes: string[],
+): Record<string, string> {
+  const result: Record<string, string> = {}
+  const matchesPrefix = (key: string) => prefixes.some(prefix => key.startsWith(prefix))
+
+  const rawPublicVars = (env as { rawPublicVars?: Record<string, string> }).rawPublicVars
+  if (rawPublicVars && typeof rawPublicVars === 'object') {
+    for (const [key, value] of Object.entries(rawPublicVars)) {
+      if (typeof value === 'string' && matchesPrefix(key)) {
+        result[key] = value
+      }
+    }
+  }
+  else if (env.parsed && typeof env.parsed === 'object') {
+    for (const [key, value] of Object.entries(env.parsed)) {
+      if (typeof value === 'string' && matchesPrefix(key)) {
+        result[key] = value
+      }
+    }
+  }
+
+  for (const [key, value] of Object.entries(process.env)) {
+    if (typeof value === 'string' && matchesPrefix(key)) {
+      result[key] = value
+    }
+  }
+
+  return result
 }
 
 function prepareDefine(
@@ -76,9 +109,15 @@ function prepareDefine(
 ) {
   const original = options.originalEnvironmentData
   const mode = (options.mode || original.mode || 'production') as 'development' | 'production'
+  const prefixes = resolveEnvPrefix(original.envPrefix ?? 'PUBLIC_')
+  const env = loadEnv(options, prefixes)
+
+  const resolvedNodeEnv = process.env.NODE_ENV || mode
+  const isProduction = resolvedNodeEnv === 'production'
   const enableSWKitLogs = options.enableSWKitLogs === true
-  const env = loadEnv(options)
-  const isProduction = env.parsed.NODE_ENV === 'production'
+
+  const publicEnv = collectPrefixedEnv(env, prefixes)
+
   const builtInEnv = {
     MODE: mode,
     DEV: !isProduction,
@@ -88,32 +127,22 @@ function prepareDefine(
     ENABLE_SWKIT_LOGS: enableSWKitLogs,
   }
 
-  const mergedEnv = Object.assign({}, builtInEnv, env.parsed)
+  const mergedEnv = Object.assign({}, builtInEnv, publicEnv)
 
-  // Prepare the final DEFINE object
-  const define: Record<string, any> = {
-    // Process.env.NODE_ENV replacements (matching Vite's definePlugin)
-    'process.env.NODE_ENV': JSON.stringify(env.parsed.NODE_ENV),
-    'global.process.env.NODE_ENV': JSON.stringify(env.parsed.NODE_ENV),
-    'globalThis.process.env.NODE_ENV': JSON.stringify(env.parsed.NODE_ENV),
+  const define: Record<string, string> = {
+    'process.env.NODE_ENV': JSON.stringify(resolvedNodeEnv),
+    'global.process.env.NODE_ENV': JSON.stringify(resolvedNodeEnv),
+    'globalThis.process.env.NODE_ENV': JSON.stringify(resolvedNodeEnv),
   }
 
-  // Static individual replacements for import.meta.env.KEY
   for (const [key, value] of Object.entries(mergedEnv)) {
     define[`import.meta.env.${key}`] = JSON.stringify(value)
   }
-
-  // Full object replacement for import.meta.env
   define['import.meta.env'] = JSON.stringify(mergedEnv)
 
-  // Apply User-Specific Defines (Last word)
-  // We prioritize: User Define > User Env (.env) > Built-in Env
   if (original.define) {
     for (const [key, value] of Object.entries(original.define)) {
-      // If it's already a string that looks serialized, keep it; otherwise, stringify.
-      define[key] = typeof value === 'string' && (value.startsWith('"') || value.startsWith('\''))
-        ? value
-        : JSON.stringify(value)
+      define[key] = typeof value === 'string' ? value : JSON.stringify(value)
     }
   }
 
@@ -125,7 +154,7 @@ function prepareDefine(
         define[userInjectionPoint] = JSON.stringify(options.manifestEntries)
       }
       else {
-        define['self.__WB_MANIFEST'] = JSON.stringify('undefined')
+        define['self.__WB_MANIFEST'] = 'undefined'
       }
     }
     else {
@@ -133,7 +162,7 @@ function prepareDefine(
     }
   }
   else {
-    define['self.__WB_MANIFEST'] = JSON.stringify('undefined')
+    define['self.__WB_MANIFEST'] = 'undefined'
   }
 
   return { mode, define }
