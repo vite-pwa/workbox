@@ -1,6 +1,7 @@
 /** @type {Partial<import('@vite-pwa/workbox-build/config/types').WorkboxBuildConfiguration>} */
 const config = {
   buildSW: {
+    enableSWKitLogs: true,
     swSrc: './src/sw.js',
     swDest: 'sw.js',
     swType: 'classic-and-module',

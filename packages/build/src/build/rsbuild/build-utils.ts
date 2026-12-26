@@ -221,10 +221,32 @@ function prepareRspack(
   }
 }
 
+function createEnableSWKitLogsRsbuildPlugin(): import('@rsbuild/core').RsbuildPlugin {
+  return {
+    name: 'vite-pwa:workbox-build:enable-swkit-logs-plugin',
+    setup(api) {
+      api.transform(
+        { order: 'pre' },
+        ({ code, resourcePath }) => {
+          return !WORKBOX_SWKIT_RE.test(resourcePath.split('?')[0]) || !code.includes('process.env.NODE_ENV')
+            ? code
+            : {
+                code: code.replaceAll('process.env.NODE_ENV', JSON.stringify('development')),
+                map: null,
+              }
+        },
+      )
+    },
+  }
+}
+
 function prepareRsbuildPlugins(
   options: RsbuildBuildOptions,
 ): import('@rsbuild/core').RsbuildPlugins {
   const plugins = options.plugins ?? []
+  if (options.enableSWKitLogs) {
+    plugins.push(createEnableSWKitLogsRsbuildPlugin())
+  }
   /* plugins.push({
     name: 'vite-pwa:rsbuild:sources',
     setup(api) {
