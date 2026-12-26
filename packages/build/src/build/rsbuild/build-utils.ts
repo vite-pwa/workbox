@@ -42,7 +42,10 @@ function createSplitChunks(
     return false
   }
 
-  const cacheGroups: import('@rsbuild/core').SplitChunksConfig['cacheGroups'] = options.customChunks ?? {}
+  const cacheGroups: import('@rsbuild/core').SplitChunksConfig['cacheGroups'] = Object.assign(
+    {},
+    options.customChunks ?? {},
+  )
 
   if (workboxName) {
     cacheGroups[workboxName] = {
@@ -222,11 +225,16 @@ function createSwSourcesRspackPlugin(
             continue
           }
 
-          if (options.generateSW && path.resolve(rawResource) === swSrcAbs) {
+          const cleanResource = rawResource.split(/[?#]/, 1)[0]
+          if (!cleanResource) {
             continue
           }
 
-          const normalized = normalizePath(rawResource)
+          if (options.generateSW && path.resolve(cleanResource) === swSrcAbs) {
+            continue
+          }
+
+          const normalized = normalizePath(cleanResource)
           if (!seen.has(normalized)) {
             seen.add(normalized)
             options.sources.push(normalized)
@@ -248,8 +256,17 @@ function prepareRspack(
     modules[path.resolve(options.swSrc)] = options.generateSWCode
     plugins.push(new rspack.experiments.VirtualModulesPlugin(modules))
   }
-  else if (options.customChunks) {
-    // todo: circular deps plugin for rsbuild/respack
+
+  if (options.detectCircularDeps) {
+    plugins.push(
+      new rspack.CircularCheckRspackPlugin({
+        exclude: /node_modules/,
+        failOnError: false,
+        onDetected({ paths }) {
+          options.circularDependencies.push(paths.map(normalizePath).join(' -> '))
+        },
+      }),
+    )
   }
 
   return {

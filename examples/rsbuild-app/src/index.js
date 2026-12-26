@@ -9,7 +9,7 @@ app.innerHTML = `
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw-module.js', { type: 'module' })
-    // navigator.serviceWorker.register('/sw-classic.js', { type: 'classic' })
+    // navigator.serviceWorker.register('/sw-module.js', { type: 'module' })
+    navigator.serviceWorker.register('/sw-classic.js', { type: 'classic' })
   })
 }
