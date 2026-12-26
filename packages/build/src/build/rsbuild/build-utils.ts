@@ -188,6 +188,10 @@ const ESBUILD_TARGET_RE = /^(chrome|edge|firefox|ios|opera|safari)(\d+(?:\.\d+)*
 // Targets without a browserslist equivalent (`es2015`, `esnext`...) are ignored.
 function toBrowserslist(targets: string[]): string[] | undefined {
   const queries = targets.flatMap((target) => {
+    // https://rsbuild.rs/guide/advanced/browserslist#baseline-queries
+    if (target === 'baseline-widely-available') {
+      return ['baseline widely available']
+    }
     const match = ESBUILD_TARGET_RE.exec(target)
     return match ? [`${match[1]} ${match[2]}`] : []
   })
