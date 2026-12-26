@@ -28,6 +28,7 @@ function createSourceMap(
 function createSplitChunks(
   options: RsbuildBuildOptions,
 ): import('@rsbuild/core').SplitChunksConfig | false {
+  const sep = options.chunkNames === 'dot' ? '.' : '-'
   const workboxName = options.inlineWorkboxRuntime !== true
     ? (options.inlineWorkboxRuntime.workboxChunkName || (
         options.swType === 'classic'
@@ -47,7 +48,7 @@ function createSplitChunks(
       test: WORKBOX_SWKIT_RE,
       name: workboxName,
       enforce: true,
-      filename: `[name]${options.originalEnvironmentData.chunkNames === 'dot' ? '.' : '-'}[contenthash:10].js`,
+      filename: `[name]${sep}[contenthash:10].js`,
     }
   }
 
