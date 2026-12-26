@@ -226,9 +226,9 @@ function createEnableSWKitLogsRsbuildPlugin(): import('@rsbuild/core').RsbuildPl
     name: 'vite-pwa:workbox-build:enable-swkit-logs-plugin',
     setup(api) {
       api.transform(
-        { order: 'pre' },
-        ({ code, resourcePath }) => {
-          return !WORKBOX_SWKIT_RE.test(resourcePath.split('?')[0]) || !code.includes('process.env.NODE_ENV')
+        { order: 'pre', test: WORKBOX_SWKIT_RE },
+        ({ code }) => {
+          return !code.includes('process.env.NODE_ENV')
             ? code
             : {
                 code: code.replaceAll('process.env.NODE_ENV', JSON.stringify('development')),
