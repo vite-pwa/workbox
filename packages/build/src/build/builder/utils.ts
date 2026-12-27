@@ -147,6 +147,37 @@ export function transformESMTargetToRolldown(swType: SWType, target: SWTargets):
     : target
 }
 
+const ESBUILD_TARGET_RE = /^(chrome|edge|firefox|ios|opera|safari)(\d+(?:\.\d+)*)$/
+
+/**
+ * Converts Vite/Rolldown/oxc targets to Browserslist queries.
+ * - `'baseline-widely-available'` → `'baseline widely available'`
+ * - `'esnext'` → `'baseline newly available'`
+ * - Browser version targets (`<browser><version>`, e.g. `chrome56`, `safari11`, `firefox60`) → `<browser> <version>`
+ * - Targets without a Browserslist equivalent (e.g. `es2015`) are ignored.
+ *
+ * @param targets - Target list to convert into Browserslist queries.
+ */
+export function transformTargetToBrowserslist(targets: string[]): string[] | undefined {
+  const queries = targets.flatMap((rawTarget) => {
+    const target = rawTarget.trim()
+    if (!target) {
+      return []
+    }
+    // https://rsbuild.rs/guide/advanced/browserslist#baseline-queries
+    if (target === 'baseline-widely-available') {
+      return ['baseline widely available']
+    }
+    if (target === 'esnext') {
+      return ['baseline newly available']
+    }
+    const match = ESBUILD_TARGET_RE.exec(target)
+    return match ? [`${match[1]} ${match[2]}`] : []
+  })
+
+  return queries.length > 0 ? queries : undefined
+}
+
 type AsyncFlatten<T extends unknown[]> = T extends (infer U)[]
   ? Exclude<Awaited<U>, U[]>[]
   : never
