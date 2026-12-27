@@ -7,7 +7,11 @@ import { createRsbuild, loadEnv as loadRsbuildEnv, rspack } from '@rsbuild/core'
 import { normalizePath } from '../../utils/resolve-sw-names'
 import { resolveEnvPrefix } from '../builder/env'
 import { prepareManifestName } from '../builder/prepare-manifest-name'
-import { prepareSWTargets, WORKBOX_SWKIT_RE } from '../builder/utils'
+import {
+  prepareSWTargets,
+  transformTargetToBrowserslist,
+  WORKBOX_SWKIT_RE,
+} from '../builder/utils'
 
 function createSourceMap(
   options: RsbuildBuildOptions,
@@ -182,27 +186,11 @@ function prepareManifest(
   return filename ? { filename } : false
 }
 
-const ESBUILD_TARGET_RE = /^(chrome|edge|firefox|ios|opera|safari)(\d+(?:\.\d+)*)$/
-// SWTargets with Vite/Rolldown, Rsbuild requires browser list targets:
-// chrome56 => chrome 56
-// Targets without a browserslist equivalent (`es2015`, `esnext`...) are ignored.
-function toBrowserslist(targets: string[]): string[] | undefined {
-  const queries = targets.flatMap((target) => {
-    // https://rsbuild.rs/guide/advanced/browserslist#baseline-queries
-    if (target === 'baseline-widely-available') {
-      return ['baseline widely available']
-    }
-    const match = ESBUILD_TARGET_RE.exec(target)
-    return match ? [`${match[1]} ${match[2]}`] : []
-  })
-  return queries.length > 0 ? queries : undefined
-}
-
 function prepareOverrideBrowserslist(
   options: RsbuildBuildOptions,
 ): string[] | undefined {
   const targets = prepareSWTargets(options.target)
-  return toBrowserslist([options.swType === 'classic' ? targets.classic : targets.module].flat() as string[])
+  return transformTargetToBrowserslist([options.swType === 'classic' ? targets.classic : targets.module].flat() as string[])
 }
 
 function createSwSourcesRspackPlugin(
