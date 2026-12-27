@@ -1,5 +1,15 @@
 /** @type {Partial<import('@vite-pwa/workbox-build/config/types').WorkboxBuildConfiguration>} */
 const config = {
+  strategy: 'build-sw',
+  generateSW: {
+    cleanupOutdatedCaches: true,
+    clientsClaim: true,
+    globPatterns: ['**/*.{html,js,css,svg,png}'],
+    swDest: 'sw.js',
+    swType: 'classic-and-module',
+    sourcemap: true,
+    minify: false,
+  },
   buildSW: {
     enableSWKitLogs: true,
     // bundlerLogLevel: {
@@ -36,7 +46,6 @@ const config = {
         filename: `[name]-[contenthash:10].js`,
       },
     },
-
   },
 }
 
