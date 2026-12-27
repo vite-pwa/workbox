@@ -59,7 +59,7 @@ describe('common bundler options are correctly generated', () => {
       ])
     })
 
-    it('transforms custom classic targets with versions and ignores non-browserslist ones', () => {
+    it('transforms custom classic targets with versions and passes through non-matching ones', () => {
       expect(transformTargetToBrowserslist([
         'chrome120.0.6099',
         'safari17.4',
@@ -75,11 +75,29 @@ describe('common bundler options are correctly generated', () => {
         'edge 120',
         'opera 105',
         'ios 16.4',
+        'es2020',
       ])
     })
 
-    it('returns undefined when no target maps to a browserslist query', () => {
-      expect(transformTargetToBrowserslist(['es2015', 'es2022'])).toBeUndefined()
+    it('passes through native browserslist queries as-is', () => {
+      expect(transformTargetToBrowserslist([
+        'chrome >= 51',
+        'edge >= 15',
+        'firefox >= 54',
+        'safari >= 10',
+        'ios_saf >= 10',
+      ])).toEqual([
+        'chrome >= 51',
+        'edge >= 15',
+        'firefox >= 54',
+        'safari >= 10',
+        'ios_saf >= 10',
+      ])
+    })
+
+    it('returns undefined when targets array is empty or contains only whitespace', () => {
+      expect(transformTargetToBrowserslist([])).toBeUndefined()
+      expect(transformTargetToBrowserslist(['', '   '])).toBeUndefined()
     })
   })
   describe('resolveSWNamesAndGlobIgnores', () => {

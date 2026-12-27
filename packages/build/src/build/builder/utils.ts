@@ -14,11 +14,14 @@ import type {
   OriginalEnvironmentData,
   ResolvedSWTargets,
 } from './bundler-types'
-import path from 'node:path'
 import {
   normalizePath,
   resolveSWNames,
 } from '../../utils/resolve-sw-names'
+import {
+  DEFAULT_CLASSIC_SW_TARGET,
+  DEFAULT_MODULE_SW_TARGET,
+} from '../../validation/utils'
 
 // hoist regexp
 export const WORKBOX_SWKIT_RE = /@vite-pwa[\\/]workbox-swkit|[\\/]packages[\\/]swkit[\\/]dist[\\/]/
@@ -133,12 +136,17 @@ export function resolveSWNamesAndGlobIgnores(
 }
 
 export function prepareSWTargets(target: SWTarget): ResolvedSWTargets {
-  return typeof target === 'string' || Array.isArray(target)
-    ? {
-        classic: target,
-        module: target,
-      }
-    : target
+  if (typeof target === 'string' || Array.isArray(target)) {
+    return {
+      classic: target,
+      module: target,
+    }
+  }
+
+  return {
+    classic: target.classic ?? DEFAULT_CLASSIC_SW_TARGET,
+    module: target.module ?? DEFAULT_MODULE_SW_TARGET,
+  }
 }
 
 export function transformESMTargetToRolldown(swType: SWType, target: SWTargets): SWTargets {
@@ -154,11 +162,15 @@ const ESBUILD_TARGET_RE = /^(chrome|edge|firefox|ios|opera|safari)(\d+(?:\.\d+)*
  * - `'baseline-widely-available'` → `'baseline widely available'`
  * - `'esnext'` → `'baseline newly available'`
  * - Browser version targets (`<browser><version>`, e.g. `chrome56`, `safari11`, `firefox60`) → `<browser> <version>`
- * - Targets without a Browserslist equivalent (e.g. `es2015`) are ignored.
+ * - Other targets (e.g. Browserslist queries or unsupported values) are passed through as-is for Browserslist to evaluate.
  *
  * @param targets - Target list to convert into Browserslist queries.
+ * @returns The converted Browserslist queries, or `undefined` if `targets` is empty or yields no queries.
  */
 export function transformTargetToBrowserslist(targets: string[]): string[] | undefined {
+  if (targets.length === 0) {
+    return undefined
+  }
   const queries = targets.flatMap((rawTarget) => {
     const target = rawTarget.trim()
     if (!target) {
@@ -172,7 +184,10 @@ export function transformTargetToBrowserslist(targets: string[]): string[] | und
       return ['baseline newly available']
     }
     const match = ESBUILD_TARGET_RE.exec(target)
-    return match ? [`${match[1]} ${match[2]}`] : []
+    if (match) {
+      return [`${match[1]} ${match[2]}`]
+    }
+    return [target]
   })
 
   return queries.length > 0 ? queries : undefined

@@ -38,11 +38,11 @@ export type SWTarget = SWTargets | {
   /**
    * Classic service worker build target.
    */
-  classic: SWTargets
+  classic?: SWTargets
   /**
    * Module service worker build target.
    */
-  module: SWTargets
+  module?: SWTargets
 }
 
 export interface ManifestEntry {

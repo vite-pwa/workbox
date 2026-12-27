@@ -62,6 +62,9 @@ export const SWTargetsSchema = v.union([
   v.array(v.string()),
 ])
 
+export const DEFAULT_CLASSIC_SW_TARGET: string[] = ['chrome56', 'safari11', 'firefox60']
+export const DEFAULT_MODULE_SW_TARGET = 'baseline-widely-available'
+
 export const SWTargetSchema = v.optional(
   v.pipe(
     v.union([
@@ -77,14 +80,14 @@ export const SWTargetSchema = v.optional(
         return value
       }
       return {
-        classic: value.classic ?? ['chrome56', 'safari11', 'firefox60'],
-        module: value.module ?? 'baseline-widely-available',
+        classic: value.classic ?? DEFAULT_CLASSIC_SW_TARGET,
+        module: value.module ?? DEFAULT_MODULE_SW_TARGET,
       }
     }),
   ),
   {
-    classic: ['chrome56', 'safari11', 'firefox60'],
-    module: 'baseline-widely-available',
+    classic: DEFAULT_CLASSIC_SW_TARGET,
+    module: DEFAULT_MODULE_SW_TARGET,
   },
 )
 
