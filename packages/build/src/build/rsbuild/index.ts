@@ -117,8 +117,11 @@ export class RsbuildWorkboxPWAPlugin<
     }
 
     if ('swDest' in data && data.swDest) {
-      const resolvedSwDest = path.dirname(path.resolve(cwd, data.swDest))
-      if (resolvedSwDest !== outputDir) {
+      const resolvedSwDest = path.resolve(cwd, data.swDest)
+      const normalizedOutputDir = outputDir.endsWith(path.sep) ? outputDir : `${outputDir}${path.sep}`
+      const isInsideOutputDir = resolvedSwDest === outputDir || resolvedSwDest.startsWith(normalizedOutputDir)
+
+      if (!isInsideOutputDir) {
         data.swDest = resolveFrom(outputPath, data.swDest)
       }
     }
