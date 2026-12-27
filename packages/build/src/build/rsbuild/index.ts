@@ -94,11 +94,13 @@ export class RsbuildWorkboxPWAPlugin<
     compilation: import('@rspack/core').Compilation,
   ) {
     const data = Object.assign({}, strategyOptions) as StrategyOptions<T>
+    const outputDir = path.resolve(cwd, outputPath)
+
     data.globDirectory = data.globDirectory
       ? resolveFrom(cwd, data.globDirectory)
       : outputPath
 
-    const usesOutputDir = path.resolve(cwd, data.globDirectory) === path.resolve(cwd, outputPath)
+    const usesOutputDir = path.resolve(cwd, data.globDirectory) === outputDir
 
     if (
       usesOutputDir
@@ -110,12 +112,18 @@ export class RsbuildWorkboxPWAPlugin<
       }
     }
 
-    if ('swSrc' in data) {
+    if ('swSrc' in data && data.swSrc) {
       data.swSrc = resolveSWSrc(cwd, data.swSrc)
     }
 
-    if ('swDest' in data) {
-      data.swDest = resolveFrom(outputPath, data.swDest)
+    if ('swDest' in data && data.swDest) {
+      const resolvedSwDest = path.dirname(path.resolve(cwd, data.swDest))
+      if (resolvedSwDest !== outputDir) {
+        data.swDest = resolveFrom(outputPath, data.swDest)
+      }
+    }
+    else {
+      data.swDest = resolveFrom(outputPath, 'sw.js')
     }
 
     return data
