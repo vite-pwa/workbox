@@ -22,10 +22,17 @@ export type SWTargets = 'baseline-widely-available' | 'esnext' | string | string
  * When using legacy Vite (Vite < 8) or using Rolldown, `baseline-widely-available` will be transformed
  * to `esnext` (no transformation: check Rolldown [target](https://rolldown.rs/reference/InputOptions.transform#target)).
  *
+ * For the Rsbuild bundler, Vite/Rolldown/oxc targets are converted to Browserslist queries (`overrideBrowserslist`):
+ * - `'baseline-widely-available'` → `'baseline widely available'` (https://rsbuild.rs/guide/advanced/browserslist#baseline-queries).
+ * - `'esnext'` → `'baseline newly available'`.
+ * - Browser version targets (`<browser><version>`, e.g. `chrome56`, `safari11`, `firefox60`) → `<browser> <version>` (e.g. `chrome 56`).
+ * - Targets without a Browserslist equivalent (e.g. `es2015`, `esnext` if not mapped) are ignored.
+ *
  * You can specify custom targets per service worker build.
  *
  * @see https://vite.dev/config/build-options#build-target
  * @see https://rolldown.rs/reference/InputOptions.transform#target
+ * @see https://rsbuild.rs/guide/advanced/browserslist
  */
 export type SWTarget = SWTargets | {
   /**
