@@ -25,6 +25,10 @@ const config = {
     minify: false,
     mode: 'production',
     manifest: true,
+    target: {
+      // classic: ['chrome56', 'safari11', 'firefox60'],
+      module: 'esnext',
+    },
     /** @type {import('@vite-pwa/workbox-build/build/types').CustomChunkCallback<'rsbuild'>} */
     customChunks: {
       'circular-dep-1': {
