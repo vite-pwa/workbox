@@ -51,7 +51,7 @@ export class RsbuildWorkboxPWAPlugin<
   /**
    * Rspack plugin interface.
    * Hooks into 'afterEmit' to guarantee that Rspack has finished writing
-   * the host application files to disk before we run our RsBuild compiler.
+   * the host application files to disk before we run our Rsbuild compiler.
    */
   apply(compiler: import('@rspack/core').Compiler) {
     const pluginName = RsbuildWorkboxPWAPlugin.pluginName
@@ -61,7 +61,7 @@ export class RsbuildWorkboxPWAPlugin<
       pluginName,
       async (compilation: import('@rspack/core').Compilation) => {
         try {
-          await this.#executeStrategy(compiler)
+          await this.#executeStrategy(compiler, compilation)
         }
         catch (error: any) {
           // Pipes any async errors back to the Rspack CLI console UI
@@ -71,20 +71,43 @@ export class RsbuildWorkboxPWAPlugin<
     )
   }
 
+  #buildDefaultCacheBustRegex(
+    compilation: import('@rspack/core').Compilation,
+  ): RegExp | undefined {
+    const hashed = compilation.getAssets()
+      .filter(asset => asset.info.immutable)
+      .map(asset => asset.name
+        .replaceAll('\\', '/')
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+
+    return hashed.length > 0
+      ? new RegExp(`^(?:${hashed.join('|')})$`)
+      : undefined
+  }
+
   #prepareStrategyOptions<T extends SWType>(
     strategyOptions: StrategyOptions<T>,
     {
       cwd,
       outputPath,
     }: Required<RsbuildBuildContext<Strategy>>,
+    compilation: import('@rspack/core').Compilation,
   ) {
     const data = Object.assign({}, strategyOptions) as StrategyOptions<T>
     data.globDirectory = data.globDirectory
       ? resolveFrom(cwd, data.globDirectory)
       : outputPath
 
-    if (!('dontCacheBustURLsMatching' in strategyOptions)) {
-      data.dontCacheBustURLsMatching = /assets[\\/]/
+    const usesOutputDir = path.resolve(cwd, data.globDirectory) === path.resolve(cwd, outputPath)
+
+    if (
+      usesOutputDir
+      && strategyOptions.dontCacheBustURLsMatching === undefined
+    ) {
+      const regex = this.#buildDefaultCacheBustRegex(compilation)
+      if (regex) {
+        data.dontCacheBustURLsMatching = regex
+      }
     }
 
     if ('swSrc' in data) {
@@ -99,9 +122,12 @@ export class RsbuildWorkboxPWAPlugin<
   }
 
   /**
-   * Triggers your internal, custom RsBuild compilation workflows.
+   * Triggers your internal, custom Rsbuild compilation workflows.
    */
-  async #executeStrategy(compiler: import('@rspack/core').Compiler) {
+  async #executeStrategy(
+    compiler: import('@rspack/core').Compiler,
+    compilation: import('@rspack/core').Compilation,
+  ) {
     const resolvedOptions = await loadConfiguration(
       this.#options as Partial<WorkboxBuildConfiguration<Strategy, T>>,
     )
@@ -109,15 +135,14 @@ export class RsbuildWorkboxPWAPlugin<
     const cwd = process.cwd()
     // everything is relative: workbox-build will use process.cwd() for swSrc/swDest
     const outputPath = path.relative(cwd, resolveOutputPath(compiler.options.output.path, cwd))
+    const resolvedStrategy = strategy ?? this.#strategy
     const context = {
       cwd,
       outputPath,
-      strategy: strategy ?? this.#strategy,
+      strategy: resolvedStrategy,
     } satisfies RsbuildBuildContext<Strategy>
 
-    // We extract the host compiler output directory to use as the default globDirectory.
-
-    switch (context.strategy) {
+    switch (resolvedStrategy) {
       case 'self-destroy-sw': {
         const { selfDestroyingSW: runSelfDestroyingSW } = await import('../../self-destroying-sw')
 
@@ -134,6 +159,7 @@ export class RsbuildWorkboxPWAPlugin<
           this.#prepareStrategyOptions(
             (buildSW ?? {}) as BuildServiceWorkerOptions<T>,
             context,
+            compilation,
           ) as BuildServiceWorkerOptions<T>,
         )
         break
@@ -146,6 +172,7 @@ export class RsbuildWorkboxPWAPlugin<
           this.#prepareStrategyOptions(
             (generateSW ?? {}) as BuildGenerateSWOptions<T>,
             context,
+            compilation,
           ) as BuildGenerateSWOptions<T>,
         )
         break
@@ -158,13 +185,14 @@ export class RsbuildWorkboxPWAPlugin<
           this.#prepareStrategyOptions(
             (injectManifest ?? {}) as InjectManifestOptions,
             context,
+            compilation,
           ) as InjectManifestOptions,
         )
         break
       }
 
       default: {
-        throw new Error(`[${RsbuildWorkboxPWAPlugin.pluginName}] Unsupported Workbox strategy: "${strategy}"`)
+        throw new Error(`[${RsbuildWorkboxPWAPlugin.pluginName}] Unsupported Workbox strategy: "${resolvedStrategy}"`)
       }
     }
   }
