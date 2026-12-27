@@ -63,14 +63,25 @@ export const SWTargetsSchema = v.union([
 ])
 
 export const SWTargetSchema = v.optional(
-  v.union([
-    v.string(),
-    v.array(v.string()),
-    v.strictObject({
-      classic: SWTargetsSchema,
-      module: SWTargetsSchema,
+  v.pipe(
+    v.union([
+      v.string(),
+      v.array(v.string()),
+      v.strictObject({
+        classic: v.optional(SWTargetsSchema),
+        module: v.optional(SWTargetsSchema),
+      }),
+    ]),
+    v.transform((value) => {
+      if (typeof value === 'string' || Array.isArray(value)) {
+        return value
+      }
+      return {
+        classic: value.classic ?? ['chrome56', 'safari11', 'firefox60'],
+        module: value.module ?? 'baseline-widely-available',
+      }
     }),
-  ]),
+  ),
   {
     classic: ['chrome56', 'safari11', 'firefox60'],
     module: 'baseline-widely-available',
