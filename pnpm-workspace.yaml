@@ -42,7 +42,7 @@ allowBuilds:
 
 catalogs:
   build:
-    tsdown: ^0.23.10
+    tsdown: ^0.23.11
   docs:
     typedoc: ^0.28.20
   eslint:
@@ -69,15 +69,15 @@ catalogs:
     '@arethetypeswrong/core': ^0.18.5
     '@clack/prompts': ^1.9.0
     '@jridgewell/remapping': ^2.3.5
-    ansis: ^4.5.0
+    ansis: ^4.6.0
     cac: ^7.1.1
     consola: ^3.4.2
     dotenv-expand: 13.0.0
     idb: ^8.0.4
-    magic-string: ^1.4.5
+    magic-string: ^1.5.2
     magicast: ^0.5.5
     publint: ^0.3.25
-    rolldown: ~1.5.0
+    rolldown: ~1.5.1
     "@rolldown/pluginutils": ^1.1.2
     serialize-javascript: ^7.1.5
     std-env: ^4.3.0
@@ -88,13 +88,13 @@ catalogs:
     verkit: ^0.5.0
     why-is-node-running: 3.2.3
   vite:
-    vite: ^8.4.5
+    vite: ^8.4.6
   vite5:
     vite: npm:vite@5.3.6
   vite7:
     vite: npm:vite@7.3.6
   webpack5:
-    webpack: ^5.113.0
+    webpack: ^5.114.1
 
 minimumReleaseAge: 10080 # minutes = 7 days
 
