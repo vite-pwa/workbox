@@ -45,6 +45,7 @@
     "./build/rsbuild/types": {
       "types": "./dist/build/rsbuild/types.d.mts"
     },
+    "./build/rsbuild/utils": "./dist/build/rsbuild/utils.mjs",
     "./build/rspack": "./dist/build/rspack/index.mjs",
     "./build/types": {
       "types": "./dist/build/types.d.mts"
@@ -105,6 +106,9 @@
       ],
       "build/rsbuild/types": [
         "./dist/build/rsbuild/types.d.mts"
+      ],
+      "build/rsbuild/utils": [
+        "./dist/build/rsbuild/utils.d.mts"
       ],
       "build/rspack": [
         "./dist/build/rspack/index.d.mts"
