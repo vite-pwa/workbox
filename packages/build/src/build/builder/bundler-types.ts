@@ -8,7 +8,7 @@ export interface ResolvedSWTargets {
   classic: SWTargets
   module: SWTargets
 }
-export type Bundler = 'vite' | 'rolldown'
+export type Bundler = 'vite' | 'rolldown' | 'rsbuild'
 export interface BundlerOptions {
   bundler?: Bundler
   filePaths: string[]

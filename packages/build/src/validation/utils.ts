@@ -62,18 +62,32 @@ export const SWTargetsSchema = v.union([
   v.array(v.string()),
 ])
 
+export const DEFAULT_CLASSIC_SW_TARGET: string[] = ['chrome56', 'safari11', 'firefox60']
+export const DEFAULT_MODULE_SW_TARGET = 'baseline-widely-available'
+
 export const SWTargetSchema = v.optional(
-  v.union([
-    v.string(),
-    v.array(v.string()),
-    v.strictObject({
-      classic: SWTargetsSchema,
-      module: SWTargetsSchema,
+  v.pipe(
+    v.union([
+      v.string(),
+      v.array(v.string()),
+      v.strictObject({
+        classic: v.optional(SWTargetsSchema),
+        module: v.optional(SWTargetsSchema),
+      }),
+    ]),
+    v.transform((value) => {
+      if (typeof value === 'string' || Array.isArray(value)) {
+        return value
+      }
+      return {
+        classic: value.classic ?? DEFAULT_CLASSIC_SW_TARGET,
+        module: value.module ?? DEFAULT_MODULE_SW_TARGET,
+      }
     }),
-  ]),
+  ),
   {
-    classic: ['chrome56', 'safari11', 'firefox60'],
-    module: 'baseline-widely-available',
+    classic: DEFAULT_CLASSIC_SW_TARGET,
+    module: DEFAULT_MODULE_SW_TARGET,
   },
 )
 
@@ -327,8 +341,9 @@ export const BundlerLogLevelSchema = v.optional(
   v.object({
     rolldown: v.optional(v.picklist(rolldownLogLevel), 'warn'),
     vite: v.optional(v.picklist(viteLogLevel), 'warn'),
+    rsbuild: v.optional(v.picklist(viteLogLevel), 'warn'),
   }),
-  { rolldown: 'warn', vite: 'warn' },
+  { rolldown: 'warn', vite: 'warn', rsbuild: 'warn' },
 )
 
 export const BundlerDataSchema = v.object({
@@ -350,11 +365,13 @@ export const BundlerDataSchema = v.object({
   define: v.optional(v.record(v.string(), v.any())),
   /**
    * The directory from which .env files are loaded.
+   * When using Rsbuild, this option is ignored.
    * @default 'root'
    */
   envDir: v.optional(v.union([v.string(), v.literal(false)]), 'root'),
   /**
    * Env variables starting with this prefix will be exposed to your client code.
+   * When using Rsbuild,`VITE_` won't be added, will use `PUBLIC_` instead.
    * @default 'VITE_'
    */
   envPrefix: v.optional(v.union([v.string(), v.array(v.string())]), 'VITE_'),

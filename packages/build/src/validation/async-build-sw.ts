@@ -72,7 +72,12 @@ const BaseInjectManifestEntries = v.pipeAsync(
      * @experimental
      */
     customChunks: v.optional(
-      v.function(),
+      v.union([
+        // for Vite/Rolldown
+        v.function(),
+        // for Rsbuild
+        v.record(v.string(), v.any()),
+      ]),
     ),
     alias: v.optional(v.any()),
     enableSWKitLogs: v.optional(v.boolean()),

@@ -38,6 +38,14 @@ export default defineConfig({
         '!./src/build/rolldown/generate-manifest.ts',
         '!./src/build/rolldown/internal-types.ts',
       ],
+      'build/rsbuild/*': [
+        './src/build/rsbuild/*.ts',
+        '!./src/build/rsbuild/build-context.ts',
+        '!./src/build/rsbuild/build-utils.ts',
+        '!./src/build/rsbuild/internal-build-sw.ts',
+        '!./src/build/rsbuild/internal-generate-sw.ts',
+        '!./src/build/rsbuild/internal-types.ts',
+      ],
     },
     {
       'config/*': [
@@ -68,6 +76,7 @@ export default defineConfig({
   publint,
   deps: {
     neverBundle: [
+      '@rsbuild/core',
       '@rspack/core',
       'magicast',
       'rolldown',

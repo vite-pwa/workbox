@@ -14,10 +14,14 @@ import type {
   OriginalEnvironmentData,
   ResolvedSWTargets,
 } from './bundler-types'
-import path from 'node:path'
 import {
+  normalizePath,
   resolveSWNames,
 } from '../../utils/resolve-sw-names'
+import {
+  DEFAULT_CLASSIC_SW_TARGET,
+  DEFAULT_MODULE_SW_TARGET,
+} from '../../validation/utils'
 
 // hoist regexp
 export const WORKBOX_SWKIT_RE = /@vite-pwa[\\/]workbox-swkit|[\\/]packages[\\/]swkit[\\/]dist[\\/]/
@@ -28,6 +32,7 @@ const camelizeRegexp = /-([a-z0-9])/g
 export const BundlerNames: Record<Bundler, string> = {
   vite: 'Vite',
   rolldown: 'Rolldown',
+  rsbuild: 'Rsbuild',
 }
 
 export function extractOriginalEnvironmentData<
@@ -104,8 +109,10 @@ export function resolveSWNamesAndGlobIgnores(
     options.globIgnores.push(classicSWSrc)
     options.globIgnores.push(moduleSWSrc)
   }
-  options.globIgnores.push(stripPrefix(options.swDest))
-  options.globIgnores.push(`${stripPrefix(options.swDest)}.map`)
+  // an absolute Windows path won't match: backslashes are escapes in glob patterns
+  const swDestIgnore = stripPrefix(normalizePath(options.swDest))
+  options.globIgnores.push(swDestIgnore)
+  options.globIgnores.push(`${swDestIgnore}.map`)
   options.globIgnores.push(stripPrefix(classicSWDest))
   options.globIgnores.push(`${stripPrefix(classicSWDest)}.map`)
   options.globIgnores.push(stripPrefix(moduleSWDest))
@@ -129,18 +136,61 @@ export function resolveSWNamesAndGlobIgnores(
 }
 
 export function prepareSWTargets(target: SWTarget): ResolvedSWTargets {
-  return typeof target === 'string' || Array.isArray(target)
-    ? {
-        classic: target,
-        module: target,
-      }
-    : target
+  if (typeof target === 'string' || Array.isArray(target)) {
+    return {
+      classic: target,
+      module: target,
+    }
+  }
+
+  return {
+    classic: target.classic ?? DEFAULT_CLASSIC_SW_TARGET,
+    module: target.module ?? DEFAULT_MODULE_SW_TARGET,
+  }
 }
 
 export function transformESMTargetToRolldown(swType: SWType, target: SWTargets): SWTargets {
   return swType === 'module' && target === 'baseline-widely-available'
     ? 'esnext'
     : target
+}
+
+const ESBUILD_TARGET_RE = /^(chrome|edge|firefox|ios|opera|safari)(\d+(?:\.\d+)*)$/
+
+/**
+ * Converts Vite/Rolldown/oxc targets to Browserslist queries.
+ * - `'baseline-widely-available'` → `'baseline widely available'`
+ * - `'esnext'` → `'baseline newly available'`
+ * - Browser version targets (`<browser><version>`, e.g. `chrome56`, `safari11`, `firefox60`) → `<browser> <version>`
+ * - Other targets (e.g. Browserslist queries or unsupported values) are passed through as-is for Browserslist to evaluate.
+ *
+ * @param targets - Target list to convert into Browserslist queries.
+ * @returns The converted Browserslist queries, or `undefined` if `targets` is empty or yields no queries.
+ */
+export function transformTargetToBrowserslist(targets: string[]): string[] | undefined {
+  if (targets.length === 0) {
+    return undefined
+  }
+  const queries = targets.flatMap((rawTarget) => {
+    const target = rawTarget.trim()
+    if (!target) {
+      return []
+    }
+    // https://rsbuild.rs/guide/advanced/browserslist#baseline-queries
+    if (target === 'baseline-widely-available') {
+      return ['baseline widely available']
+    }
+    if (target === 'esnext') {
+      return ['baseline newly available']
+    }
+    const match = ESBUILD_TARGET_RE.exec(target)
+    if (match) {
+      return [`${match[1]} ${match[2]}`]
+    }
+    return [target]
+  })
+
+  return queries.length > 0 ? queries : undefined
 }
 
 type AsyncFlatten<T extends unknown[]> = T extends (infer U)[]

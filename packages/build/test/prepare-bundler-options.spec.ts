@@ -1,7 +1,11 @@
 import type { PrepareBundlerOptions } from '../src/build/builder/bundler-types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { prepareBundlerOptions } from '../src/build/builder/prepare-bundler-options'
-import { resolveSWNamesAndGlobIgnores, transformESMTargetToRolldown } from '../src/build/builder/utils'
+import {
+  resolveSWNamesAndGlobIgnores,
+  transformESMTargetToRolldown,
+  transformTargetToBrowserslist,
+} from '../src/build/builder/utils'
 
 // Mock de fsp.writeFile
 vi.mock('node:fs/promises', () => ({
@@ -28,6 +32,72 @@ describe('common bundler options are correctly generated', () => {
         'module',
         'baseline-widely-available',
       )).toEqual('esnext')
+    })
+  })
+  describe('transformTargetToBrowserslist', () => {
+    it('transforms esnext to baseline newly available', () => {
+      expect(transformTargetToBrowserslist(['esnext'])).toEqual([
+        'baseline newly available',
+      ])
+    })
+
+    it('transforms baseline-widely-available to baseline widely available', () => {
+      expect(transformTargetToBrowserslist(['baseline-widely-available'])).toEqual([
+        'baseline widely available',
+      ])
+    })
+
+    it('transforms default classic targets', () => {
+      expect(transformTargetToBrowserslist([
+        'chrome56',
+        'safari11',
+        'firefox60',
+      ])).toEqual([
+        'chrome 56',
+        'safari 11',
+        'firefox 60',
+      ])
+    })
+
+    it('transforms custom classic targets with versions and passes through non-matching ones', () => {
+      expect(transformTargetToBrowserslist([
+        'chrome120.0.6099',
+        'safari17.4',
+        'firefox115',
+        'edge120',
+        'opera105',
+        'ios16.4',
+        'es2020',
+      ])).toEqual([
+        'chrome 120.0.6099',
+        'safari 17.4',
+        'firefox 115',
+        'edge 120',
+        'opera 105',
+        'ios 16.4',
+        'es2020',
+      ])
+    })
+
+    it('passes through native browserslist queries as-is', () => {
+      expect(transformTargetToBrowserslist([
+        'chrome >= 51',
+        'edge >= 15',
+        'firefox >= 54',
+        'safari >= 10',
+        'ios_saf >= 10',
+      ])).toEqual([
+        'chrome >= 51',
+        'edge >= 15',
+        'firefox >= 54',
+        'safari >= 10',
+        'ios_saf >= 10',
+      ])
+    })
+
+    it('returns undefined when targets array is empty or contains only whitespace', () => {
+      expect(transformTargetToBrowserslist([])).toBeUndefined()
+      expect(transformTargetToBrowserslist(['', '   '])).toBeUndefined()
     })
   })
   describe('resolveSWNamesAndGlobIgnores', () => {

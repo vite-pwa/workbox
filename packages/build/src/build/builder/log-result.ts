@@ -74,11 +74,19 @@ export function logPWAWorkboxResult(
   }
 
   if (circularDependencies && circularDependencies.length > 0) {
+    const isRsbuild = bundler === 'rsbuild'
+    const bundlerLabel = isRsbuild ? BundlerNames.rsbuild : BundlerNames.rolldown
+    const behaviorNote = isRsbuild
+      ? `${bundlerLabel} keeps circular modules in separate split chunks instead of flattening them, which can affect runtime evaluation order,`
+      : `${bundlerLabel} might attempt to flatten these modules, but due to the highly experimental nature`
+
     console.warn([
       `\n${warnStyle(['yellow', 'bold'], '[Vite PWA]')} ${warnStyle('yellow', 'Highly Experimental Warning:')}\n`,
       ...circularDependencies.map(message => `  ${warnStyle('yellow', message)}`),
-      `  ${warnStyle(['yellow', 'bold'], 'Note:')} Rolldown might attempt to flatten these modules, but due to the highly experimental nature`,
-      `  of custom chunks, ${warnStyle(['yellow', 'bold'], 'YOU MUST REVIEW')} the final asset outputs manually to verify everything is correct.`,
+      `  ${warnStyle(['yellow', 'bold'], 'Note:')} ${behaviorNote}`,
+      ...(isRsbuild
+        ? [`  and due to the highly experimental nature of custom chunks, ${warnStyle(['yellow', 'bold'], 'YOU MUST REVIEW')} the final asset outputs manually to verify everything is correct.`]
+        : [`  of custom chunks, ${warnStyle(['yellow', 'bold'], 'YOU MUST REVIEW')} the final asset outputs manually to verify everything is correct.`]),
       `  ${warnStyle(['yellow', 'bold'], 'CRITICAL:')} Always thoroughly test the generated service worker in a local or staging environment`,
       `  before deploying this build to production!\n`,
     ].join('\n'))

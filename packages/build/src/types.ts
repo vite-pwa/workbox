@@ -22,20 +22,27 @@ export type SWTargets = 'baseline-widely-available' | 'esnext' | string | string
  * When using legacy Vite (Vite < 8) or using Rolldown, `baseline-widely-available` will be transformed
  * to `esnext` (no transformation: check Rolldown [target](https://rolldown.rs/reference/InputOptions.transform#target)).
  *
+ * For the Rsbuild bundler, only default targets are converted to Browserslist queries (`overrideBrowserslist`):
+ * - `'baseline-widely-available'` → `'baseline widely available'` (https://rsbuild.rs/guide/advanced/browserslist#baseline-queries).
+ * - `'esnext'` → `'baseline newly available'`.
+ * - Browser version targets (`<browser><version>`, e.g. `chrome56`, `safari11`, `firefox60`) → `<browser> <version>` (e.g. `chrome 56`).
+ * - Consumer-supplied targets are preserved and forwarded as-is to Browserslist (invalid queries such as `es2020` will fail the build).
+ *
  * You can specify custom targets per service worker build.
  *
  * @see https://vite.dev/config/build-options#build-target
  * @see https://rolldown.rs/reference/InputOptions.transform#target
+ * @see https://rsbuild.rs/guide/advanced/browserslist
  */
 export type SWTarget = SWTargets | {
   /**
    * Classic service worker build target.
    */
-  classic: SWTargets
+  classic?: SWTargets
   /**
    * Module service worker build target.
    */
-  module: SWTargets
+  module?: SWTargets
 }
 
 export interface ManifestEntry {
