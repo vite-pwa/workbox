@@ -111,6 +111,13 @@ export function collectVersionInfo(bundler: Bundler, fallback: string): string {
   }
 }
 
+export function detectRsbuildVersion(): string | undefined {
+  try {
+    return readPkgVersion('rsbuild')
+  }
+  catch { return undefined }
+}
+
 export async function detectRolldown(): Promise<boolean | undefined> {
   try {
     const version = readPkgVersion('rolldown')
